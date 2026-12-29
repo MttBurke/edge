@@ -11,12 +11,20 @@ import * as schema from "./schema";
  * only in server-side code (API routes, ingestion jobs, page loaders).
  */
 
+let _sqlite: Database.Database | null = null;
 let _db: ReturnType<typeof drizzle> | null = null;
 
+/** Raw better-sqlite3 connection, used for plain-SQL queries in queries.ts. */
+export function getSqlite(dbPath: string = "dev.db") {
+  if (_sqlite) return _sqlite;
+  _sqlite = new Database(dbPath);
+  return _sqlite;
+}
+
+/** Drizzle instance wrapping the sqlite connection. */
 export function getDb(dbPath: string = "dev.db") {
   if (_db) return _db;
-  const sqlite = new Database(dbPath);
-  _db = drizzle(sqlite, { schema });
+  _db = drizzle(getSqlite(dbPath), { schema });
   return _db;
 }
 
