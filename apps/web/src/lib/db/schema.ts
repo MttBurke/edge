@@ -151,7 +151,7 @@ export const researchReports = sqliteTable("research_reports", {
     .references(() => instruments.id),
   title: text("title").notNull(),
   content: text("content").notNull(),
-  aiGenerated: integer("ai_generated", { mode: "boolean" }).default(0),
+  aiGenerated: integer("ai_generated").default(0),
   sourceData: text("source_data"), // JSON snapshot of evidence
   generatedAt: integer("generated_at", { mode: "timestamp" }).default(now),
 });
