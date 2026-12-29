@@ -1,0 +1,157 @@
+import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+
+const now = sql`(unixepoch())`;
+
+/**
+ * P0 minimum entities (EDGE_PROJECT_STARTER_PROMPT.md §11).
+ * Monetary values stored as integer minor units (cents) where appropriate.
+ * Timestamps stored as Unix seconds (UTC). Currency codes explicit.
+ */
+
+export const instruments = sqliteTable("instruments", {
+  id: text("id").primaryKey(),
+  symbol: text("symbol").notNull(),
+  name: text("name").notNull(),
+  assetType: text("asset_type").notNull(), // stock | etf | crypto | fund
+  exchange: text("exchange"),
+  currency: text("currency").notNull().default("USD"),
+  provider: text("provider"),
+  providerId: text("provider_id"),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).default(now),
+});
+
+export const marketPrices = sqliteTable("market_prices", {
+  id: text("id").primaryKey(),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => instruments.id),
+  // Trade date (UTC) as ISO date string.
+  date: text("date").notNull(),
+  open: text("open"), // decimal string
+  high: text("high"),
+  low: text("low"),
+  close: text("close"),
+  volume: integer("volume"),
+  adjustedClose: text("adjusted_close"),
+  provider: text("provider"),
+  retrievedAt: integer("retrieved_at", { mode: "timestamp" }).default(now),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const watchlists = sqliteTable("watchlists", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const watchlistItems = sqliteTable("watchlist_items", {
+  id: text("id").primaryKey(),
+  watchlistId: text("watchlist_id")
+    .notNull()
+    .references(() => watchlists.id),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => instruments.id),
+  note: text("note"),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const portfolios = sqliteTable("portfolios", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull().default("Main"),
+  baseCurrency: text("base_currency").notNull().default("GBP"),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const transactions = sqliteTable("transactions", {
+  id: text("id").primaryKey(),
+  portfolioId: text("portfolio_id")
+    .notNull()
+    .references(() => portfolios.id),
+  instrumentId: text("instrument_id").references(() => instruments.id),
+  // buy | sell | dividend | deposit | withdrawal | transfer
+  type: text("type").notNull(),
+  // Integer minor units (cents) in the transaction currency.
+  amountMinor: integer("amount_minor").notNull(),
+  currency: text("currency").notNull(),
+  priceMinor: integer("price_minor"), // price per share in minor units
+  quantity: text("quantity"), // decimal string
+  feeMinor: integer("fee_minor").default(0),
+  // Trade date (UTC) as ISO date string.
+  date: text("date").notNull(),
+  note: text("note"),
+  sourceRow: text("source_row"), // raw imported row for audit
+  importBatchId: text("import_batch_id").references(() => importBatches.id),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const importBatches = sqliteTable("import_batches", {
+  id: text("id").primaryKey(),
+  source: text("source").notNull(), // csv | broker | manual
+  fileName: text("file_name"),
+  rowCount: integer("row_count").default(0),
+  status: text("status").notNull().default("pending"), // pending | completed | failed
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const paperTrades = sqliteTable("paper_trades", {
+  id: text("id").primaryKey(),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => instruments.id),
+  // open | closed
+  status: text("status").notNull().default("open"),
+  entryPriceMinor: integer("entry_price_minor"),
+  exitPriceMinor: integer("exit_price_minor"),
+  quantity: text("quantity"),
+  currency: text("currency").notNull(),
+  openedAt: integer("opened_at", { mode: "timestamp" }).default(now),
+  closedAt: integer("closed_at", { mode: "timestamp" }),
+});
+
+export const paperTradeEvents = sqliteTable("paper_trade_events", {
+  id: text("id").primaryKey(),
+  paperTradeId: text("paper_trade_id")
+    .notNull()
+    .references(() => paperTrades.id),
+  type: text("type").notNull(), // entry | exit | adjustment
+  priceMinor: integer("price_minor"),
+  quantity: text("quantity"),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const dataIngestionRuns = sqliteTable("data_ingestion_runs", {
+  id: text("id").primaryKey(),
+  provider: text("provider").notNull(),
+  status: text("status").notNull(), // started | completed | failed
+  recordsProcessed: integer("records_processed").default(0),
+  error: text("error"),
+  startedAt: integer("started_at", { mode: "timestamp" }).default(now),
+  finishedAt: integer("finished_at", { mode: "timestamp" }),
+});
+
+export const opportunities = sqliteTable("opportunities", {
+  id: text("id").primaryKey(),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => instruments.id),
+  scanId: text("scan_id"),
+  score: integer("score"), // 0-100
+  label: text("label"), // Exceptional | High conviction | Developing | Watchlist | Rejected
+  rationale: text("rationale"),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
+export const researchReports = sqliteTable("research_reports", {
+  id: text("id").primaryKey(),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => instruments.id),
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  aiGenerated: integer("ai_generated", { mode: "boolean" }).default(0),
+  sourceData: text("source_data"), // JSON snapshot of evidence
+  generatedAt: integer("generated_at", { mode: "timestamp" }).default(now),
+});
