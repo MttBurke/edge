@@ -35,6 +35,11 @@ export const marketPrices = sqliteTable("market_prices", {
   close: text("close"),
   volume: integer("volume"),
   adjustedClose: text("adjusted_close"),
+  // Adjustment methodology for this row. One of:
+  // 'unadjusted' | 'split_adjusted' | 'dividend_adjusted' | 'unknown'.
+  // Alpha Vantage TIME_SERIES_DAILY returns raw/unadjusted prices, so these
+  // rows are recorded as 'unadjusted' and never mixed silently with adjusted data.
+  adjustment: text("adjustment"),
   provider: text("provider"),
   retrievedAt: integer("retrieved_at", { mode: "timestamp" }).default(now),
   createdAt: integer("created_at", { mode: "timestamp" }).default(now),
@@ -127,6 +132,11 @@ export const dataIngestionRuns = sqliteTable("data_ingestion_runs", {
   provider: text("provider").notNull(),
   status: text("status").notNull(), // started | completed | failed
   recordsProcessed: integer("records_processed").default(0),
+  // Provider API requests consumed by this run (Alpha Vantage free tier: 25/day).
+  requestsUsed: integer("requests_used").default(0),
+  // History depth requested/returned (e.g. 'compact' | 'full'), or null if unknown.
+  outputsize: text("outputsize"),
+  note: text("note"),
   error: text("error"),
   startedAt: integer("started_at", { mode: "timestamp" }).default(now),
   finishedAt: integer("finished_at", { mode: "timestamp" }),
