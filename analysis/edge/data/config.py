@@ -10,7 +10,15 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from dotenv import load_dotenv
+
 from .errors import ConfigurationError
+
+# Repo root is three levels up from this file:
+#   .../edge/analysis/edge/data/config.py -> .../edge
+_REPO_ROOT = os.path.abspath(
+    os.path.join(os.path.dirname(__file__), "..", "..", "..")
+)
 
 
 @dataclass(frozen=True)
@@ -28,8 +36,20 @@ DEFAULT_BASE_URL = "https://www.alphavantage.co/query"
 
 
 def load_settings(env: dict | None = None) -> Settings:
-    """Build Settings from an env mapping (defaults to os.environ)."""
-    env = env if env is not None else dict(os.environ)
+    """Build Settings from an env mapping (defaults to os.environ).
+
+    When no explicit env mapping is given, a ``.env`` file (if present) is
+    loaded via :func:`dotenv.load_dotenv` first, so secrets can live in a
+    local ``.env`` without being committed. Existing environment variables
+    take precedence over ``.env`` values.
+    """
+    if env is None:
+        # Load .env from the repo root first, then from the cwd (so a
+        # .env next to where the CLI is run takes precedence). Neither
+        # overrides variables already present in the environment.
+        load_dotenv(os.path.join(_REPO_ROOT, ".env"))
+        load_dotenv(os.path.join(os.getcwd(), ".env"))
+        env = dict(os.environ)
 
     api_key = env.get("ALPHA_VANTAGE_API_KEY", "").strip()
     if not api_key:
