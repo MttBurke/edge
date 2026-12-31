@@ -1,4 +1,5 @@
-import { formatMoney, multiplyDecimals } from "@/lib/utils/format-money";
+import { connection } from "next/server";
+import { formatMoney, multiplyDecimals, toMinorUnits } from "@/lib/utils/format-money";
 import {
   getCashByCurrency,
   getDataFreshness,
@@ -7,15 +8,12 @@ import {
   getWatchlistItems,
 } from "@/lib/db/queries";
 
-/** Round a decimal-string dollar value to integer minor units (cents). */
-function toMinorUnits(value: string): number {
-  const [int, frac = ""] = value.split(".");
-  const cents =
-    BigInt(int || "0") * BigInt(100) + BigInt((frac + "00").slice(0, 2));
-  return Number(cents);
-}
+// Read portfolio data at request time so imported transactions and ingested
+// prices show immediately (Cache Components is enabled in this app).
+export const instant = false;
 
-export default function Dashboard() {
+export default async function Dashboard() {
+  await connection();
   const cashByCurrency = getCashByCurrency();
   const holdings = getHoldings();
   const latestPrices = getLatestPrices();

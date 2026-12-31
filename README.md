@@ -9,8 +9,9 @@ user. Decision-support software, not an automated trading system. See
 - Frontend: Next.js (App Router), TypeScript, Tailwind CSS
 - Database: Cloudflare D1 (SQLite) via Drizzle ORM
 - Deployment: Cloudflare Pages + Workers
-- Analysis: Python (data ingestion, calculations, scans, backtesting — later milestones)
-- Charts: TradingView Lightweight Charts (later milestones)
+- Analysis: Python 3.13 (`analysis/`) — market-data ingestion, calculations, scans (later milestones)
+- Charts: TradingView Lightweight Charts
+- Market data: Alpha Vantage (free tier) — see `analysis/docs/market-data-providers.md`
 
 ## Local development
 
@@ -42,6 +43,41 @@ npm run dev
 
 Open `http://localhost:3000`.
 
+## Market-data ingestion (Milestone 2)
+
+Data flows: **Alpha Vantage → Python jobs (`analysis/`) → authenticated HTTP
+endpoint → D1/SQLite**. Python never touches the database directly; the web app
+owns the only write path (`POST /api/ingest/prices`, bearer-token protected by
+`INGESTION_API_TOKEN`).
+
+One-time Python setup:
+
+```bash
+cd analysis
+py -m venv .venv            # or: python -m venv .venv
+.venv/Scripts/pip install -r requirements.txt   # Windows
+```
+
+Then, with the dev server running and `ALPHA_VANTAGE_API_KEY`,
+`INGESTION_API_TOKEN`, and `INGESTION_API_URL` set (see `.env.example`):
+
+```bash
+cd analysis
+# Find a symbol:
+.venv/Scripts/python -m edge.data.cli --lookup vodafone
+# Ingest daily prices for a watchlist:
+.venv/Scripts/python -m edge.data.cli VOD AAPL MSFT
+```
+
+Notes:
+
+- The Alpha Vantage free tier allows **25 requests/day**; the CLI tracks and
+  enforces this locally, caches responses, and never fabricates data on failure.
+- Prices are stored raw/**unadjusted** (free-tier limitation) with full
+  provenance (provider, retrieval timestamp, adjustment).
+- Ingestion is idempotent: re-running does not duplicate rows.
+- Tests: `.venv/Scripts/python -m pytest` (from `analysis/`).
+
 ## Deployment
 
 Deploy to Cloudflare Pages + Workers:
@@ -68,7 +104,11 @@ write credentials in browser code, GitHub source, logs, or committed files.
 ## Known limitations
 
 - No application login or multi-user management (single-user personal phase).
-- Python analysis jobs not yet implemented.
+- Alpha Vantage free tier: 25 requests/day, ~100 bars of raw/unadjusted daily
+  history per symbol (`compact`); no real-time quotes. See
+  `analysis/docs/market-data-providers.md`.
+- Python analysis jobs beyond ingestion (scans, scoring, backtesting) are later
+  milestones.
 - Cloudflare Access must be configured outside the application.
 
 ## License

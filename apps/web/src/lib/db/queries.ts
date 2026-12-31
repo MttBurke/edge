@@ -136,6 +136,152 @@ export function getWatchlistItems(watchlistId: string) {
     }[];
 }
 
+export interface CatalogueRow {
+  id: string;
+  symbol: string;
+  name: string;
+  assetType: string;
+  currency: string;
+  provider: string | null;
+  latestClose: string | null;
+  latestDate: string | null;
+  priceCount: number;
+  adjustment: string | null;
+}
+
+/** All instruments with their latest close and price coverage. */
+export function getInstrumentCatalogue(): CatalogueRow[] {
+  const db = getSqlite();
+  // Correlated subqueries pick the most recent bar per instrument correctly,
+  // independent of how many instruments or bars exist.
+  const rows = db
+    .prepare(
+      `SELECT i.id, i.symbol, i.name, i.asset_type, i.currency, i.provider,
+              (SELECT close FROM market_prices p
+                WHERE p.instrument_id = i.id ORDER BY p.date DESC LIMIT 1) AS latest_close,
+              (SELECT date FROM market_prices p
+                WHERE p.instrument_id = i.id ORDER BY p.date DESC LIMIT 1) AS latest_date,
+              (SELECT adjustment FROM market_prices p
+                WHERE p.instrument_id = i.id ORDER BY p.date DESC LIMIT 1) AS adjustment,
+              (SELECT COUNT(*) FROM market_prices p WHERE p.instrument_id = i.id) AS price_count
+       FROM instruments i
+       ORDER BY i.symbol`
+    )
+    .all() as {
+      id: string;
+      symbol: string;
+      name: string;
+      asset_type: string;
+      currency: string;
+      provider: string | null;
+      latest_close: string | null;
+      latest_date: string | null;
+      adjustment: string | null;
+      price_count: number;
+    }[];
+  return rows.map((r) => ({
+    id: r.id,
+    symbol: r.symbol,
+    name: r.name,
+    assetType: r.asset_type,
+    currency: r.currency,
+    provider: r.provider,
+    latestClose: r.latest_close,
+    latestDate: r.latest_date,
+    priceCount: r.price_count,
+    adjustment: r.adjustment,
+  }));
+}
+
+export interface PriceBar {
+  date: string;
+  open: string;
+  high: string;
+  low: string;
+  close: string;
+  volume: number | null;
+  adjustment: string | null;
+  provider: string | null;
+}
+
+/** Recent daily bars for one instrument, oldest first, for charting. */
+export function getInstrumentPriceHistory(
+  instrumentId: string,
+  limit: number = 250
+): PriceBar[] {
+  const db = getSqlite();
+  const rows = db
+    .prepare(
+      `SELECT date, open, high, low, close, volume, adjustment, provider
+       FROM market_prices
+       WHERE instrument_id = ?
+       ORDER BY date DESC
+       LIMIT ?`
+    )
+    .all(instrumentId, limit) as {
+      date: string;
+      open: string;
+      high: string;
+      low: string;
+      close: string;
+      volume: number | null;
+      adjustment: string | null;
+      provider: string | null;
+    }[];
+  // Return oldest-first for chart rendering.
+  return rows.reverse().map((r) => ({
+    date: r.date,
+    open: r.open,
+    high: r.high,
+    low: r.low,
+    close: r.close,
+    volume: r.volume,
+    adjustment: r.adjustment,
+    provider: r.provider,
+  }));
+}
+
+export interface InstrumentDetail {
+  id: string;
+  symbol: string;
+  name: string;
+  assetType: string;
+  exchange: string | null;
+  currency: string;
+  provider: string | null;
+}
+
+/** Single instrument by id, or null if not found. */
+export function getInstrumentById(instrumentId: string): InstrumentDetail | null {
+  const db = getSqlite();
+  const row = db
+    .prepare(
+      `SELECT id, symbol, name, asset_type, exchange, currency, provider
+       FROM instruments WHERE id = ?`
+    )
+    .get(instrumentId) as
+      | {
+          id: string;
+          symbol: string;
+          name: string;
+          asset_type: string;
+          exchange: string | null;
+          currency: string;
+          provider: string | null;
+        }
+      | undefined;
+  if (!row) return null;
+  return {
+    id: row.id,
+    symbol: row.symbol,
+    name: row.name,
+    assetType: row.asset_type,
+    exchange: row.exchange,
+    currency: row.currency,
+    provider: row.provider,
+  };
+}
+
 /** Data freshness: most recent price retrieval and ingestion run. */
 export function getDataFreshness() {
   const db = getSqlite();

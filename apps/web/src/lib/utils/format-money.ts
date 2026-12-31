@@ -32,6 +32,21 @@ export function formatMoney(minorUnits: number, currency: string): string {
 }
 
 /**
+ * Convert a decimal string (e.g. a price like "104.50") to integer minor units
+ * (cents), using BigInt so no floating-point arithmetic is involved. Extra
+ * fractional digits beyond the currency's minor units are truncated.
+ * e.g. toMinorUnits("104.50") => 10450 ; toMinorUnits("78.9") => 7890
+ */
+export function toMinorUnits(value: string): number {
+  const negative = value.trim().startsWith("-");
+  const cleaned = negative ? value.trim().slice(1) : value.trim();
+  const [int, frac = ""] = cleaned.split(".");
+  const cents =
+    BigInt(int || "0") * BigInt(100) + BigInt((frac + "00").slice(0, 2));
+  return Number(negative ? -cents : cents);
+}
+
+/**
  * Multiply two decimal strings and return a decimal string, using BigInt
  * scaling so no floating-point arithmetic is involved.
  * e.g. multiplyDecimals("5.00", "221.30") => "1106.5000"

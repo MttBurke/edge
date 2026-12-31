@@ -28,4 +28,13 @@ export function getDb(dbPath: string = "dev.db") {
   return _db;
 }
 
+/**
+ * Test hook: replace the cached connection (e.g. with a temp in-memory DB) and
+ * clear the Drizzle wrapper. Not used in production code paths.
+ */
+export function setSqliteForTests(conn: Database.Database | null) {
+  _sqlite = conn;
+  _db = null;
+}
+
 export { schema };
