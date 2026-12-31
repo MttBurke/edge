@@ -228,8 +228,17 @@ export function getInstrumentPriceHistory(
       adjustment: string | null;
       provider: string | null;
     }[];
-  // Return oldest-first for chart rendering.
-  return rows.reverse().map((r) => ({
+  // Seed rows use hardcoded ids while ingested rows use hash-based ids, so the
+  // same (instrument, date) can exist twice. Dedupe by date, keeping the first
+  // occurrence in DESC order (a given date's most recent write), then return
+  // oldest-first for chart rendering.
+  const seen = new Set<string>();
+  const deduped = rows.filter((r) => {
+    if (seen.has(r.date)) return false;
+    seen.add(r.date);
+    return true;
+  });
+  return deduped.reverse().map((r) => ({
     date: r.date,
     open: r.open,
     high: r.high,

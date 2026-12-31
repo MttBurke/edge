@@ -147,7 +147,7 @@ export default async function InstrumentDetail({
               </thead>
               <tbody className="divide-y divide-zinc-800">
                 {[...history].reverse().slice(0, 30).map((b) => (
-                  <tr key={b.date}>
+                  <tr key={`${b.date}-${instrument.symbol}`}>
                     <td className="px-3 py-2 font-mono text-zinc-400">{b.date}</td>
                     <td className="px-3 py-2 text-right font-mono">
                       {formatMoney(toMinorUnits(b.open), instrument.currency)}
