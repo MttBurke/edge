@@ -20,7 +20,7 @@ import sys
 
 from .alpha_vantage import AlphaVantageProvider
 from .config import load_settings
-from .errors import ProviderError
+from .errors import IngestionClientError, ProviderError
 from .ingestion import IngestionClient
 from .models import PriceSeries
 
@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = client.push(series)
             print(f"[OK]   {symbol}: pushed {len(series.bars)} bars -> {result}")
-        except ProviderError as exc:
+        except (ProviderError, IngestionClientError) as exc:
             print(f"[FAIL] {symbol}: push failed: {exc}", file=sys.stderr)
             failures += 1
 
