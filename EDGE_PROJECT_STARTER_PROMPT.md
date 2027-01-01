@@ -13,19 +13,27 @@ working, understandable product over enterprise architecture.
 
 ## 1. Product objective
 
-Build a private, cloud-hosted investment workstation for one user
-initially. It should help the owner:
+Build a private, cloud-hosted investment research and options-premium
+workstation for one user initially. EDGE has two equally important
+strategy engines:
 
--   Track long-term investments and portfolio performance.
--   Discover and research potential investment opportunities.
--   Analyse swing-trading setups.
--   Maintain investment theses and monitor whether evidence changes.
--   Paper trade strategies.
--   Eventually learn and simulate the options Wheel strategy.
+-   **High-conviction ownership:** identify excellent businesses,
+    assess business quality and valuation, and propose patient share
+    ownership when the price and thesis justify it.
+-   **Options premium:** evaluate cash-secured puts and covered calls,
+    including the complete Wheel lifecycle, as alternative ways to
+    express a view or generate premium when the risk/reward is suitable.
+
+The intended holding horizon ranges from days and weeks to months or
+potentially years. EDGE is not a day-trading or charting platform. Its
+central philosophy is: find attractive opportunities, understand why
+they are attractive, compare suitable ways to express the trade, and
+manage risk patiently. Sometimes the correct proposal is no trade.
 
 EDGE is decision-support software, not an automated trading system. It
-must explain its reasoning, show evidence and counterarguments, and
-never promise returns or imply that a score predicts future performance.
+must explain its reasoning, show evidence and counterarguments, preserve
+assumptions and data timestamps, and never promise returns or imply that
+a score predicts future performance.
 
 ## 2. Explicitly out of scope for the first version
 
@@ -35,7 +43,8 @@ Do not build these yet:
     management.
 -   Payments, subscriptions, billing or commercial SaaS functionality.
 -   Live broker execution or automated trading.
--   Complex multi-leg options execution.
+-   Naked calls, uncovered puts, speculative long options and complex
+    multi-leg options strategies.
 -   Social features, public trade signals or mobile apps.
 -   Always-on workers or paid infrastructure unless specifically
     approved.
@@ -58,18 +67,21 @@ equivalent:
     choosing adapters).
 -   **Database:** Cloudflare D1 (SQLite).
 -   **ORM and migrations:** Drizzle ORM with the SQLite/D1 dialect.
--   **Charts:** TradingView Lightweight Charts.
+-   **Charts:** Do not build a custom charting system. Link to an
+    established charting service such as TradingView for visual
+    inspection; EDGE stores and analyses its own licensed data.
 -   **UI:** Tailwind CSS; use a consistent, restrained
     financial-workstation design.
 -   **Analysis:** Python for data ingestion, financial calculations,
     scans and backtesting.
--   **Scheduled jobs:** GitHub Actions for scheduled Python jobs where
-    practical.
+-   **Scheduled jobs:** GitHub Actions for scheduled Python analysis
+    and ingestion jobs where practical.
 -   **Source control:** GitHub.
 -   **Access protection:** Cloudflare Access, configured outside the
     application.
 -   **AI:** Optional OpenAI API integration, disabled unless an API key
-    is configured.
+    is configured. Use AI for research synthesis and explanation, not
+    for unverified financial arithmetic or unrestricted execution.
 
 Target a £0/month hosting and data-infrastructure baseline within
 free-tier limits. Clearly identify any feature that would incur costs.
@@ -87,9 +99,30 @@ browser code, GitHub source, logs or committed files.
 Use a single documented integration approach; do not build multiple
 alternatives prematurely.
 
+### Deployment model
+
+-   Deploy the Next.js frontend and its server-side API together as one
+    Cloudflare application.
+-   Keep Python in this same Git repository, but run its scheduled jobs
+    separately in GitHub Actions.
+-   Apply D1 schema migrations as a controlled deployment step; do not
+    assume database migrations and application code are the same action.
+-   Python jobs should call a protected application ingestion endpoint
+    (or the single documented supported mechanism) to persist results.
+-   Keep the system designed for a possible PostgreSQL move, but do not
+    introduce a second database or a separate FastAPI service now.
+-   Treat £0/month as a target, not a guarantee. Check free-tier quotas,
+    backups, domain costs, data licensing and AI usage before enabling
+    paid services.
+
 ## 4. Architecture principles
 
 -   Build a **modular monolith**, not microservices.
+-   Keep the Next.js frontend and API in one application and one
+    deployment. Keep Python analysis and scheduled jobs in the same
+    monorepo but execute/deploy them separately through GitHub Actions.
+-   Protect the private app with Cloudflare Access; do not build
+    application authentication for the personal-use phase.
 -   Separate UI, application services, database access, market-data
     providers and financial calculations.
 -   Keep investment strategy logic independent of the database and
@@ -123,77 +156,46 @@ SQLite/D1-specific decisions and maintain export/backup instructions.
 
 ## 5. Product modules and delivery priority
 
-### P0 --- first usable personal release
+### P0 --- foundation and reliable data
 
-1.  **Dashboard**
-    -   Portfolio value and cash, where data is available.
-    -   Daily/weekly change with clear calculation basis.
-    -   Watchlist highlights.
-    -   Recent research and open paper trades.
-    -   Data freshness and ingestion status.
-2.  **Instrument catalogue**
-    -   Searchable securities catalogue.
-    -   Symbol, name, asset type, exchange, currency and provider
-        identifiers.
-    -   Avoid assuming ticker symbols are globally unique.
-3.  **Market data**
-    -   Daily historical OHLCV data initially.
-    -   Provider abstraction so data vendors can be replaced.
-    -   Track source and retrieval time.
-    -   Handle missing, delayed and adjusted data transparently.
-4.  **EDGE Radar**
-    -   Screen a defined universe of instruments.
-    -   Filter by fundamentals and technical conditions.
-    -   Explain why an instrument appears.
-    -   Show risks, missing information and reasons to reject.
-    -   Store scan timestamp and evidence snapshot.
-5.  **Research**
-    -   Instrument overview and fundamental metrics.
-    -   Technical context.
-    -   Catalysts and relevant news where reliable data is available.
-    -   Bull case, bear case, risks, valuation considerations and open
-        questions.
-    -   AI-generated content must be grounded in retrieved data and
-        labelled as analysis, not fact.
-    -   Preserve report history rather than overwriting previous
-        reports.
-6.  **Watchlists**
-    -   Create, edit and remove personal watchlists and items.
-    -   Add notes and thesis links.
-7.  **Paper trading**
-    -   Record hypothetical entries, exits, costs and rationale.
-    -   Track open and closed positions.
-    -   No live orders.
-8.  **Portfolio import**
-    -   Start with CSV import and a preview/reconciliation step.
-    -   Support a documented initial CSV format; add broker-specific
-        formats incrementally.
-    -   Do not invent missing transaction data.
-    -   Keep imported source rows and import history for auditability.
+1.  Repository, deployment, D1, migrations and private Cloudflare Access.
+2.  Instrument catalogue and provider-adapter framework.
+3.  Daily historical OHLCV ingestion, normalisation, validation and
+    data-quality visibility.
+4.  Initial fundamental data ingestion and source provenance.
+5.  Python calculation/test foundation and a minimal research-ready UI.
 
-### P1 --- after P0 is reliable
+### P1 --- research and opportunity discovery
 
--   Investment thesis tracking and thesis-change history.
--   Long-term investment analysis.
--   Swing-trading setup analysis and paper trading.
--   Portfolio performance and benchmark comparisons.
--   Alerts and scheduled monitoring.
+-   EDGE Radar for screening and ranking companies.
+-   Fundamental, valuation, technical-context and catalyst research.
+-   AI-assisted research reports with evidence, bull/bear cases and
+    thesis-invalidation conditions.
+-   Watchlists and thesis history.
+-   Portfolio ledger, CSV import, holdings and performance.
+-   Trade proposals and human approval workflow; paper trading only.
 
-### P2 --- only after earlier modules work
+### P2 --- options income and validation
 
--   Wheel strategy learning and paper simulator.
--   Options contract data and complete cash-secured-put / covered-call
-    lifecycle.
--   Historical backtesting and walk-forward validation.
--   Broker read-only API integrations where supported.
+-   Options-chain provider integration after coverage, cost and licence
+    checks.
+-   Cash-secured puts, covered calls and full Wheel lifecycle.
+-   Strategy Lab to compare shares, cash-secured puts, covered calls,
+    waiting and no-trade scenarios.
+-   Portfolio-aware risk engine and monitoring.
+-   Backtesting, walk-forward validation and performance attribution.
 
-Do not start P1/P2 work while P0 is incomplete unless the owner
-explicitly changes priorities.
+Do not skip reliable data and financial correctness to rush into AI,
+options or automation. The owner may reprioritise modules explicitly.
 
 ## 6. Initial conviction framework
 
 Treat this as a configurable hypothesis, not a validated predictive
-model.
+model. The owner's selected risk profile is **MEDIUM-AGGRESSIVE**. This
+means a meaningful appetite for volatility and selective concentration
+in well-researched, high-conviction opportunities, but not an
+unrestricted mandate to maximise risk. Do not silently interpret this
+profile as AGGRESSIVE or CONSERVATIVE.
 
 Initial candidate dimensions:
 
@@ -221,31 +223,122 @@ absent.
 Possible labels: Exceptional, High conviction, Developing, Watchlist,
 Rejected. These labels must be explained and configurable.
 
+### Risk profile: MEDIUM-AGGRESSIVE
+
+Implement risk preferences as explicit, configurable settings rather
+than hard-coded assumptions. The default profile should:
+
+-   Permit selective concentration where conviction and evidence are
+    strong, while actively measuring single-name, sector and correlated
+    exposure.
+-   Accept above-average volatility and meaningful drawdowns, but
+    require downside scenarios and a clear thesis-invalidation plan.
+-   Prefer patient, opportunity-led allocation over frequent trading.
+-   Avoid forcing diversification for its own sake, but flag when
+    concentration becomes material.
+-   Never equate willingness to take risk with willingness to accept
+    undefined or unlimited loss.
+
+Do not invent numerical portfolio limits. Store configurable limits for
+maximum position size, sector exposure, options collateral, portfolio
+concentration and liquidity. Until the owner configures a limit, show it
+as unset and do not pretend a hard control is active. Require explicit
+owner approval to change hard risk limits.
+
+Keep the deterministic risk engine separate from AI recommendations.
+At minimum, assess position and portfolio exposure, correlation,
+sector concentration, liquidity, bid/ask spreads, event/earnings risk,
+collateral and severe downside scenarios. Include a manual kill switch
+and record any owner override with a reason.
+
 ## 7. Strategy requirements
 
-### Long-term investing
+### Engine A: high-conviction ownership
 
-Focus on business quality, financial health, valuation, earnings, cash
-flow, competitive position and thesis validity. Exit reasoning should
-consider thesis invalidation, deteriorating fundamentals, excessive
-valuation and opportunity cost---not arbitrary holding periods.
+Analyse business quality, competitive advantage, management, revenue and
+earnings growth, free cash flow, margins, balance sheet, debt, valuation,
+historical multiples, comparable companies, catalysts and thesis risks.
+A great company is not automatically a great investment at any price.
 
-### Swing trading
+A proposal should include valuation assumptions, entry conditions or
+zones, expected holding horizon, position-size proposal (subject to the
+risk engine), bull and bear cases, downside scenarios, opportunity cost
+and explicit thesis-invalidation conditions.
 
-Analyse trend, relative strength, momentum, volume, support/resistance,
-catalysts and market conditions. A setup should include a proposed entry
-zone, invalidation/stop logic, target scenarios, risk/reward and review
-horizon. Clearly distinguish historical observations from forecasts.
+### Engine B: options premium
 
-### Options / Wheel (later)
+Initial supported strategies are limited to:
 
-Learning and paper simulation only initially. Model cash-secured puts,
-covered calls, assignment, collateral, breakeven, premiums, fees,
-bid/ask spread, implied volatility, delta, theta and the complete
-lifecycle. Compare outcomes against buy-and-hold and cash alternatives.
-Do not enable live execution.
+-   Cash-secured puts.
+-   Covered calls against shares already owned or shares acquired
+    through assignment.
+-   The complete Wheel lifecycle as a sequence of those two strategies.
 
-## 8. Data-source strategy
+Do not initially support naked calls, uncovered puts, speculative long
+calls/puts or complex spreads. No live execution.
+
+For each candidate, calculate deterministically: net premium after
+fees, collateral, breakeven, maximum profit/loss, annualised return and
+its assumptions, Greeks, implied and historical volatility, liquidity,
+bid/ask spread, volume, open interest, earnings/event exposure,
+assignment outcomes and underlying downside scenarios. Compare with
+buying shares, holding cash or waiting. Covered calls must show capped
+upside and assignment risk; cash-secured puts must show the risk of
+being assigned a falling stock. Premium is not guaranteed profit.
+
+Do not mechanically sell options. A proposal may conclude that shares,
+waiting or no trade is preferable.
+
+### Strategy comparison and decision output
+
+For a promising company, compare buying shares, selling a cash-secured
+put, waiting for a better entry and (where shares are already held)
+selling a covered call. Keep three scores separate: business quality,
+opportunity quality and suitability of the specific trade. A strong
+company score must not conceal unattractive valuation, weak evidence or
+poor trade suitability.
+
+## 8. AI, analysis and approval architecture
+
+Do not build one monolithic AI agent that owns the entire investment
+decision. Use specialised analytical responsibilities coordinated by a
+decision layer:
+
+-   Fundamental analyst.
+-   Valuation analyst.
+-   Technical-context analyst.
+-   Options analyst.
+-   Catalyst/research analyst.
+-   Risk analyst.
+-   Decision coordinator that compares evidence and produces a
+    structured proposal.
+
+Use deterministic Python for prices, returns, valuation arithmetic,
+Greeks, option payoffs, collateral, position sizing, exposure and
+performance calculations. Use AI for interpretation, evidence synthesis,
+research questions, counterarguments and readable explanations.
+
+Every report/proposal must retain source references, source timestamps,
+as-of dates, assumptions, bull and bear cases, missing or weak evidence,
+risk scenarios, thesis-invalidation conditions and why the proposed
+strategy is suitable. Clearly label facts, calculations, assumptions and
+AI interpretation. Do not fabricate confidence or fill missing data with
+guesses.
+
+Keep research, strategy selection, risk checks, approval and execution
+as separate stages. Initial workflow:
+
+1.  AI researches and proposes.
+2.  Owner approves, rejects or edits.
+3.  Approved ideas may be paper traded.
+4.  Automated paper approval may be considered after validation.
+5.  Live execution is out of scope until explicitly authorised and
+    separately designed with hard deterministic controls.
+
+AI must never have unrestricted broker access. A human approval action
+must be explicit and auditable.
+
+## 9. Data-source strategy
 
 Prefer official, free sources where legally and technically suitable:
 
@@ -257,6 +350,13 @@ Prefer official, free sources where legally and technically suitable:
 -   `yfinance` may be used for development experiments only; it is an
     unofficial interface and must not be treated as a guaranteed
     production feed.
+-   Alpha Vantage or another free/low-cost price provider may be used
+    only after checking current quotas, history depth, adjusted-price
+    behaviour and licensing. Do not assume a free tier supplies full
+    historical data or options chains.
+-   Options data requires a separately evaluated specialist provider;
+    verify chain coverage, Greeks, historical availability, rate limits,
+    cost and redistribution rights before committing to it.
 -   UK company fundamentals require separate coverage; SEC data does not
     provide comprehensive UK coverage.
 
@@ -266,7 +366,7 @@ unadjusted prices. Do not scrape sites in breach of their terms. Before
 any commercial launch, review redistribution and commercial data
 licences.
 
-## 9. Financial correctness and safety
+## 10. Financial correctness and safety
 
 This is a high-priority requirement.
 
@@ -283,56 +383,58 @@ This is a high-priority requirement.
     options data.
 -   Show data timestamps and stale-data warnings.
 -   Never claim that EDGE selections will outperform the market.
+-   Preserve point-in-time data where possible so historical research
+    and backtests use only information available at the decision date.
+-   Keep current, historical and point-in-time datasets distinguishable.
+-   Never silently substitute stale, missing or synthetic values.
+-   Make data provenance visible: provider, retrieval time, as-of date,
+    freshness, coverage, adjustment status and validation state.
 
 Backtesting, when implemented, must guard against look-ahead bias,
 survivorship bias and unrealistic fills. Include fees, spreads, slippage
 and corporate actions where data permits. Compare against sensible
 passive baselines.
 
-## 10. Suggested repository structure
+## 11. Suggested repository structure
 
 Adapt to the existing repository rather than blindly recreating it.
 
 ``` text
 edge/
 ├── apps/
-│   └── web/
+│   └── web/                    # Next.js UI + API, deployed together
 │       ├── app/
-│       │   ├── dashboard/
-│       │   ├── radar/
-│       │   ├── research/
-│       │   ├── portfolio/
-│       │   ├── watchlists/
-│       │   ├── paper-trading/
-│       │   └── api/
 │       ├── components/
 │       └── lib/
 │           ├── db/
 │           ├── services/
 │           └── providers/
-├── packages/
-│   └── shared/
-├── analysis/
+├── analysis/                   # Python analysis and scheduled jobs
 │   ├── edge/
 │   │   ├── data/
 │   │   ├── fundamentals/
+│   │   ├── valuation/
 │   │   ├── technicals/
 │   │   ├── discovery/
 │   │   ├── research/
+│   │   ├── options/
 │   │   ├── portfolio/
+│   │   ├── risk/
+│   │   ├── monitoring/
 │   │   └── backtesting/
 │   └── tests/
 ├── database/
 │   ├── migrations/
 │   └── seed/
 ├── scripts/
-├── .github/workflows/
+├── .github/workflows/          # Python schedules / CI
 ├── docs/
 ├── .env.example
+├── .gitignore
 └── README.md
 ```
 
-## 11. Initial database entities
+## 12. Initial database entities
 
 Design the first migration around the minimum entities needed for P0.
 Likely entities:
@@ -352,16 +454,19 @@ Likely entities:
 -   paper_trades
 -   paper_trade_events
 -   data_ingestion_runs
+-   provider_status / data_quality records where needed
 
 Add thesis history, alerts, strategy definitions, options
-contracts/cycles, backtest runs and performance snapshots only when
-their corresponding features are being implemented.
+contracts/cycles, backtest runs, evidence records and performance
+snapshots only when their corresponding features are being implemented.
+Keep transaction records as the source of truth for portfolio positions;
+if positions are cached/derived, document and test reconciliation.
 
 Do not create `users`, `profiles`, billing or subscription tables in
 this personal-only phase. Do not put secrets or credentials in the
 database unless there is a clearly justified secure design.
 
-## 12. User interface direction
+## 13. User interface direction
 
 Build a polished, restrained investment workstation:
 
@@ -369,7 +474,10 @@ Build a polished, restrained investment workstation:
 -   Dense but readable information hierarchy.
 -   Consistent spacing, typography and number formatting.
 -   Clear positive/negative/neutral states; never rely on colour alone.
--   Charts with sensible time ranges and visible data dates.
+-   Use external chart links (for example TradingView) for visual chart
+    inspection. Do not build custom candlestick charts, drawing tools,
+    chart streaming or a charting platform. EDGE may calculate technical
+    indicators as analytical inputs, not as a reason to recreate charts.
 -   Tables with sorting, filtering and empty/loading/error states.
 -   Responsive layout, but prioritise desktop productivity.
 -   Avoid decorative dashboard widgets that do not support a decision.
@@ -377,7 +485,7 @@ Build a polished, restrained investment workstation:
 The dashboard should feel like a serious research terminal, not a
 generic admin template.
 
-## 13. Development workflow
+## 14. Development workflow
 
 Work in small, reviewable milestones.
 
@@ -400,37 +508,41 @@ Work in small, reviewable milestones.
 6.  Add local development and deployment instructions.
 7.  Run lint, type checks, tests and build.
 
-### Milestone 2 --- real instrument and price data
+### Milestone 2 --- reliable market and fundamental data
 
 1.  Add instrument search and catalogue.
-2.  Implement one data provider adapter.
-3.  Ingest daily historical prices.
-4.  Track data provenance and freshness.
-5.  Add charts and instrument detail pages.
-6.  Test missing data, duplicate imports and provider failures.
+2.  Implement one provider adapter for daily historical OHLCV.
+3.  Ingest, normalise, validate and deduplicate daily prices.
+4.  Track provenance, adjustment methodology, coverage and freshness.
+5.  Add fundamental ingestion from an appropriate source (SEC EDGAR
+    for US filings/XBRL; evaluate separate UK coverage).
+6.  Test missing data, duplicate imports, corporate actions and provider
+    failures. Do not build custom charting.
 
-### Milestone 3 --- Radar and research
+### Milestone 3 --- research and Radar
 
-1.  Add initial screening metrics.
-2.  Implement transparent scoring and component explanations.
-3.  Persist scan results and evidence.
-4.  Add research reports with bull/bear cases and citations/links to
-    source records.
-5.  Add optional AI summarisation only after reliable data retrieval
-    exists.
+1.  Add fundamental, valuation and technical-context calculations.
+2.  Implement transparent screening with separate quality,
+    opportunity and evidence-confidence measures.
+3.  Persist scan results and evidence snapshots.
+4.  Add research reports with bull/bear cases, assumptions, source
+    references, risks and thesis-invalidation conditions.
+5.  Add specialist AI analysis only after reliable data retrieval
+    exists. Use deterministic code for financial calculations.
 
-### Milestone 4 --- personal portfolio
+### Milestone 4 --- portfolio and approval workflow
 
-1.  Implement CSV import preview and validation.
-2.  Add transaction ledger and import idempotency.
-3.  Build holdings and cash views.
-4.  Add performance calculations with explicit assumptions.
-5.  Add watchlists and paper trading.
+1.  Implement CSV import preview, validation and idempotency.
+2.  Add transaction ledger and holdings/cash views.
+3.  Add performance calculations with explicit assumptions and
+    benchmark comparisons.
+4.  Add trade proposals, human approve/reject/edit decisions and paper
+    trading. Do not connect live execution.
 
 Do not skip tests or mark a milestone complete if its acceptance
 criteria fail.
 
-## 14. Acceptance criteria for the first usable release
+## 15. Acceptance criteria for the first usable release
 
 The first release is not complete until:
 
@@ -440,17 +552,24 @@ The first release is not complete until:
 -   Instrument search works against persisted data.
 -   At least one real data provider can populate historical daily
     prices.
--   The instrument page shows a price chart and data freshness.
+-   The instrument page shows price history data, key metrics, an
+    external chart link and data freshness; it does not depend on a
+    custom charting implementation.
 -   Radar can run a basic screen and explain why each result appeared.
 -   Research reports preserve their source data and generation
     timestamp.
 -   CSV import validates rows and prevents duplicate transactions.
 -   Financial calculations have automated tests.
+-   Risk outputs clearly distinguish configured limits from unset
+    limits and include downside/concentration checks.
+-   AI-generated proposals contain evidence, assumptions, countercases,
+    missing-data disclosures and a clear human approval state.
+-   No live broker execution is enabled.
 -   No API keys or secrets are committed or exposed to the browser.
 -   README explains local development, deployment, migrations, backups
     and known limitations.
 
-## 15. How the coding agent should communicate
+## 16. How the coding agent should communicate
 
 At the start:
 

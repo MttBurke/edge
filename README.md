@@ -10,8 +10,8 @@ user. Decision-support software, not an automated trading system. See
 - Database: Cloudflare D1 (SQLite) via Drizzle ORM
 - Deployment: Cloudflare Pages + Workers
 - Analysis: Python 3.13 (`analysis/`) — market-data ingestion, calculations, scans (later milestones)
-- Charts: TradingView Lightweight Charts
-- Market data: Alpha Vantage (free tier) — see `analysis/docs/market-data-providers.md`
+- Charts: none custom — instrument pages link out to TradingView
+- Market data: Alpha Vantage (free tier) for prices; SEC EDGAR (free, no key) for fundamentals — see `analysis/docs/market-data-providers.md`
 
 ## Local development
 
@@ -67,6 +67,8 @@ cd analysis
 .venv/Scripts/python -m edge.data.cli --lookup vodafone
 # Ingest daily prices for a watchlist:
 .venv/Scripts/python -m edge.data.cli VOD AAPL MSFT
+# Ingest SEC EDGAR fundamentals (EDGE_SEC_USER_AGENT also required):
+.venv/Scripts/python -m edge.data.cli --fundamentals AAPL MSFT
 ```
 
 Notes:
@@ -75,7 +77,12 @@ Notes:
   enforces this locally, caches responses, and never fabricates data on failure.
 - Prices are stored raw/**unadjusted** (free-tier limitation) with full
   provenance (provider, retrieval timestamp, adjustment).
-- Ingestion is idempotent: re-running does not duplicate rows.
+- SEC EDGAR fundamentals come from XBRL company facts (`data.sec.gov`); the SEC
+  requires a descriptive `User-Agent`, set via `EDGE_SEC_USER_AGENT` (e.g.
+  `"EDGE Research (mailto:you@example.com)"`). Values are extracted from the
+  latest 10-K (falling back to 10-Q) and stored as decimal strings.
+- Both price and fundamentals ingestion are idempotent: re-running upserts on
+  the natural key and does not duplicate rows.
 - Tests: `.venv/Scripts/python -m pytest` (from `analysis/`).
 
 ## Deployment

@@ -14,8 +14,10 @@ def make_settings(**overrides) -> Settings:
         max_requests_per_day=25,
         cache_dir=".cache/test",
         rate_limit_path=".cache/test/rate.json",
-        ingestion_api_url="https://example.test/ingest",
+        ingestion_api_url="https://example.test/ingest/prices",
+        ingestion_api_fundamentals_url="https://example.test/ingest/fundamentals",
         ingestion_api_token="SHARED_SECRET",
+        sec_user_agent="test-agent@example.com",
     )
     base.update(overrides)
     return Settings(**base)

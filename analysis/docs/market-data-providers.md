@@ -50,6 +50,33 @@ fabricated or placeholder prices when a provider fails. Transient failures
 (network errors, HTTP 5xx, HTTP 429) are retried with exponential backoff;
 permanent failures (bad key, invalid symbol, 4xx) are not retried.
 
+## Second provider: SEC EDGAR (fundamentals)
+
+- **Endpoint used:** `https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json`
+  (XBRL company facts); ticker→CIK mapping from
+  `https://www.sec.gov/files/company_tickers.json`.
+- **Interface:** `FundamentalDataProvider` (`name`, `lookup_symbol`,
+  `fetch_fundamentals`), returning `FundamentalFact` models.
+- **Configuration:** `EDGE_SEC_USER_AGENT` environment variable. The SEC
+  requires a descriptive User-Agent with contact info, e.g.
+  `"EDGE Research (mailto:you@example.com)"`. Ingestion fails with a clear
+  `ConfigurationError` if it is unset — EDGE never sends a generic UA to the
+  SEC.
+- **Rate budget:** ~10 requests/second per SEC guidance; requests are cached
+  (file cache keyed by URL hash) so repeat ingestions don't re-download facts.
+- **What is stored:** one `FundamentalFact` per symbol per reporting period —
+  the latest 10-K (falling back to the latest 10-Q) with `report_date`,
+  `period_type` ("10-K" | "10-Q"), fiscal year/period, source URL, and the
+  key GAAP metrics (revenue, net income, assets, liabilities, equity,
+  operating cash flow, shares outstanding, basic EPS) as decimal strings.
+- **Failure behaviour:** raises on failure (`ConfigurationError`,
+  `InvalidResponseError`, `TransientProviderError`). EDGE **never** fabricates
+  fundamentals — a symbol missing from EDGAR, or a filing with no usable
+  reports, is an error, not a placeholder row.
+- **Idempotency:** the web endpoint upserts on
+  `(instrument_id, report_date, period_type)`, so re-ingesting the same period
+  updates rather than duplicates.
+
 ## Swapping the provider
 
 To add a second provider (e.g. a paid vendor or another free source):

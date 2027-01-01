@@ -68,3 +68,32 @@ class PriceSeries:
     bars: list[OHLCVBar] = field(default_factory=list)
     outputsize: Optional[str] = None  # "compact" | "full" | None
     note: Optional[str] = None  # e.g. free-tier history limitation
+
+
+@dataclass(frozen=True)
+class FundamentalFact:
+    """A single fundamental data point for a reporting period.
+
+    All monetary values are decimal strings. SEC EDGAR XBRL company facts
+    are the source; values are extracted per reporting period and stored
+    with full provenance (provider, retrieval time, source URL).
+    """
+
+    symbol: str
+    provider: str
+    retrieved_at: int  # UTC Unix seconds
+    report_date: str  # period end date, YYYY-MM-DD
+    period_type: str  # "10-K" | "10-Q"
+    fiscal_year: Optional[int]
+    fiscal_period: Optional[str]  # "FY" | "Q1" | "Q2" | "Q3" | "Q4"
+    source_url: Optional[str]
+    # Key metrics as decimal strings (None when not reported).
+    revenue: Optional[str]
+    net_income: Optional[str]
+    total_assets: Optional[str]
+    total_liabilities: Optional[str]
+    shareholders_equity: Optional[str]
+    operating_cash_flow: Optional[str]
+    shares_outstanding: Optional[str]
+    earnings_per_share_basic: Optional[str]
+
