@@ -29,7 +29,9 @@ class Settings:
     cache_dir: str
     rate_limit_path: str
     ingestion_api_url: str
+    ingestion_api_fundamentals_url: str
     ingestion_api_token: str
+    sec_user_agent: str  # required only by the SEC EDGAR provider
 
 
 DEFAULT_BASE_URL = "https://www.alphavantage.co/query"
@@ -65,5 +67,7 @@ def load_settings(env: dict | None = None) -> Settings:
         cache_dir=env.get("EDGE_CACHE_DIR", ".cache"),
         rate_limit_path=env.get("EDGE_RATE_LIMIT_PATH", ".cache/alphavantage_rate.json"),
         ingestion_api_url=env.get("INGESTION_API_URL", "").strip(),
+        ingestion_api_fundamentals_url=env.get("INGESTION_API_FUNDAMENTALS_URL", "").strip(),
         ingestion_api_token=env.get("INGESTION_API_TOKEN", "").strip(),
+        sec_user_agent=env.get("EDGE_SEC_USER_AGENT", "").strip(),
     )

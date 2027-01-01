@@ -309,3 +309,81 @@ export function getDataFreshness() {
       | undefined;
   return { latestPrice, lastRun };
 }
+
+export interface FundamentalRow {
+  id: string;
+  reportDate: string;
+  periodType: string;
+  fiscalYear: number | null;
+  fiscalPeriod: string | null;
+  provider: string;
+  retrievedAt: number;
+  sourceUrl: string | null;
+  revenue: string | null;
+  netIncome: string | null;
+  totalAssets: string | null;
+  totalLiabilities: string | null;
+  shareholdersEquity: string | null;
+  operatingCashFlow: string | null;
+  sharesOutstanding: string | null;
+  earningsPerShareBasic: string | null;
+}
+
+/** All fundamentals for one instrument, newest report_date first. */
+export function getFundamentals(instrumentId: string): FundamentalRow[] {
+  const db = getSqlite();
+  const rows = db
+    .prepare(
+      `SELECT id, report_date, period_type, fiscal_year, fiscal_period, provider,
+              retrieved_at, source_url, revenue, net_income, total_assets,
+              total_liabilities, shareholders_equity, operating_cash_flow,
+              shares_outstanding, earnings_per_share_basic
+       FROM fundamentals
+       WHERE instrument_id = ?
+       ORDER BY report_date DESC, period_type DESC`
+    )
+    .all(instrumentId) as {
+      id: string;
+      report_date: string;
+      period_type: string;
+      fiscal_year: number | null;
+      fiscal_period: string | null;
+      provider: string;
+      retrieved_at: number;
+      source_url: string | null;
+      revenue: string | null;
+      net_income: string | null;
+      total_assets: string | null;
+      total_liabilities: string | null;
+      shareholders_equity: string | null;
+      operating_cash_flow: string | null;
+      shares_outstanding: string | null;
+      earnings_per_share_basic: string | null;
+    }[];
+  return rows.map((r) => ({
+    id: r.id,
+    reportDate: r.report_date,
+    periodType: r.period_type,
+    fiscalYear: r.fiscal_year,
+    fiscalPeriod: r.fiscal_period,
+    provider: r.provider,
+    retrievedAt: r.retrieved_at,
+    sourceUrl: r.source_url,
+    revenue: r.revenue,
+    netIncome: r.net_income,
+    totalAssets: r.total_assets,
+    totalLiabilities: r.total_liabilities,
+    shareholdersEquity: r.shareholders_equity,
+    operatingCashFlow: r.operating_cash_flow,
+    sharesOutstanding: r.shares_outstanding,
+    earningsPerShareBasic: r.earnings_per_share_basic,
+  }));
+}
+
+/** Latest fundamentals for one instrument, or null if none. */
+export function getLatestFundamentals(
+  instrumentId: string
+): FundamentalRow | null {
+  const rows = getFundamentals(instrumentId);
+  return rows.length > 0 ? rows[0] : null;
+}

@@ -142,6 +142,32 @@ export const dataIngestionRuns = sqliteTable("data_ingestion_runs", {
   finishedAt: integer("finished_at", { mode: "timestamp" }),
 });
 
+export const fundamentals = sqliteTable("fundamentals", {
+  id: text("id").primaryKey(),
+  instrumentId: text("instrument_id")
+    .notNull()
+    .references(() => instruments.id),
+  // Period end date (UTC) as ISO date string.
+  reportDate: text("report_date").notNull(),
+  // "10-K" | "10-Q".
+  periodType: text("period_type").notNull(),
+  fiscalYear: integer("fiscal_year"),
+  fiscalPeriod: text("fiscal_period"),
+  provider: text("provider").notNull().default("sec_edgar"),
+  retrievedAt: integer("retrieved_at", { mode: "timestamp" }).default(now),
+  sourceUrl: text("source_url"),
+  // Key metrics as decimal strings (None when not reported).
+  revenue: text("revenue"),
+  netIncome: text("net_income"),
+  totalAssets: text("total_assets"),
+  totalLiabilities: text("total_liabilities"),
+  shareholdersEquity: text("shareholders_equity"),
+  operatingCashFlow: text("operating_cash_flow"),
+  sharesOutstanding: text("shares_outstanding"),
+  earningsPerShareBasic: text("earnings_per_share_basic"),
+  createdAt: integer("created_at", { mode: "timestamp" }).default(now),
+});
+
 export const opportunities = sqliteTable("opportunities", {
   id: text("id").primaryKey(),
   instrumentId: text("instrument_id")

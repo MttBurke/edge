@@ -15,11 +15,12 @@ from typing import Callable, Optional
 
 from .config import Settings
 from .errors import ConfigurationError, IngestionClientError
-from .models import PriceSeries
+from .models import FundamentalFact, PriceSeries
 
 
 class IngestionClient:
-    """Pushes a PriceSeries to the ingestion endpoint over HTTP."""
+    """Pushes a PriceSeries and fundamental facts to the ingestion endpoint
+    over HTTP."""
 
     def __init__(
         self,
@@ -32,20 +33,51 @@ class IngestionClient:
 
     @property
     def configured(self) -> bool:
-        return bool(self._settings.ingestion_api_url and self._settings.ingestion_api_token)
+        """The shared write secret is set — required for any ingestion."""
+        return bool(self._settings.ingestion_api_token)
 
-    def push(self, series: PriceSeries) -> dict:
-        """POST the series. Returns the endpoint's response body."""
+    def _require(self, url: str, name: str) -> None:
         if not self.configured:
             raise ConfigurationError(
-                "INGESTION_API_URL and INGESTION_API_TOKEN must be set to ingest."
+                "INGESTION_API_TOKEN must be set to ingest."
             )
+        if not url:
+            raise ConfigurationError(
+                f"{name} must be set to ingest."
+            )
+
+    def push(self, series: PriceSeries) -> dict:
+        """POST the series to the prices endpoint. Returns the endpoint's response body."""
+        self._require(self._settings.ingestion_api_url, "INGESTION_API_URL")
         headers = {
             "Authorization": f"Bearer {self._settings.ingestion_api_token}",
             "Content-Type": "application/json",
         }
         payload = _series_to_payload(series)
         status, body = self._transport(self._settings.ingestion_api_url, headers, payload)
+        if status < 200 or status >= 300:
+            raise IngestionClientError(
+                f"Ingestion endpoint returned HTTP {status}: {body!r}"[:300]
+            )
+        return body
+
+    def push_fundamentals(self, fact: FundamentalFact) -> dict:
+        """POST a single FundamentalFact to the fundamentals ingestion endpoint.
+
+        Returns the endpoint's response body.
+        """
+        self._require(
+            self._settings.ingestion_api_fundamentals_url,
+            "INGESTION_API_FUNDAMENTALS_URL",
+        )
+        headers = {
+            "Authorization": f"Bearer {self._settings.ingestion_api_token}",
+            "Content-Type": "application/json",
+        }
+        payload = _fact_to_payload(fact)
+        status, body = self._transport(
+            self._settings.ingestion_api_fundamentals_url, headers, payload
+        )
         if status < 200 or status >= 300:
             raise IngestionClientError(
                 f"Ingestion endpoint returned HTTP {status}: {body!r}"[:300]
@@ -74,6 +106,30 @@ def _series_to_payload(series: PriceSeries) -> dict:
             }
             for b in series.bars
         ],
+    }
+
+
+def _fact_to_payload(fact: FundamentalFact) -> dict:
+    """Convert a FundamentalFact into the JSON contract of the fundamentals
+    ingestion endpoint. Monetary values stay as decimal strings; nulls are
+    preserved for metrics that were not reported."""
+    return {
+        "symbol": fact.symbol,
+        "provider": fact.provider,
+        "retrievedAt": fact.retrieved_at,
+        "reportDate": fact.report_date,
+        "periodType": fact.period_type,
+        "fiscalYear": fact.fiscal_year,
+        "fiscalPeriod": fact.fiscal_period,
+        "sourceUrl": fact.source_url,
+        "revenue": fact.revenue,
+        "netIncome": fact.net_income,
+        "totalAssets": fact.total_assets,
+        "totalLiabilities": fact.total_liabilities,
+        "shareholdersEquity": fact.shareholders_equity,
+        "operatingCashFlow": fact.operating_cash_flow,
+        "sharesOutstanding": fact.shares_outstanding,
+        "earningsPerShareBasic": fact.earnings_per_share_basic,
     }
 
 

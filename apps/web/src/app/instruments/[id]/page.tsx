@@ -5,7 +5,6 @@ import {
   getInstrumentPriceHistory,
 } from "@/lib/db/queries";
 import { toMinorUnits, formatMoney } from "@/lib/utils/format-money";
-import { PriceChart } from "@/components/chart/price-chart";
 
 // Price history is read from the database at request time (Cache Components
 // "blocking route": this page must reflect ingested data immediately).
@@ -32,6 +31,13 @@ export default async function InstrumentDetail({
 
   const isSample = instrument.provider === "demo";
 
+  // External TradingView chart link for visual inspection. EDGE does not build
+  // custom charts; it links out to an established charting service.
+  const tradingViewSymbol = instrument.exchange
+    ? `${instrument.exchange}:${instrument.symbol}`
+    : instrument.symbol;
+  const tradingViewUrl = `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(tradingViewSymbol)}`;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
@@ -49,11 +55,21 @@ export default async function InstrumentDetail({
             {instrument.currency} · provider: {instrument.provider ?? "—"}
           </p>
         </div>
-        {isSample && (
-          <span className="inline-flex items-center rounded-full border border-zinc-600 bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-zinc-400 uppercase tracking-tighter">
-            SAMPLE DATA
-          </span>
-        )}
+        <div className="flex items-end gap-2">
+          {isSample && (
+            <span className="inline-flex items-center rounded-full border border-zinc-600 bg-zinc-800 px-2 py-0.5 text-[10px] font-semibold text-zinc-400 uppercase tracking-tighter">
+              SAMPLE DATA
+            </span>
+          )}
+          <a
+            href={tradingViewUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center rounded-md border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs font-semibold text-zinc-100 hover:bg-zinc-700 transition-colors"
+          >
+            <span className="mr-1">📈</span> View on TradingView
+          </a>
+        </div>
       </div>
 
       {latest && (
@@ -103,26 +119,27 @@ export default async function InstrumentDetail({
         </div>
       )}
 
+      {/* External chart notice */}
       <div className="rounded-lg border border-zinc-800 bg-zinc-900/[.4] p-4">
-        <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-4">
-          Daily prices
+        <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">
+          Chart
         </h2>
-        <PriceChart
-          bars={history.map((b) => ({
-            date: b.date,
-            open: b.open,
-            high: b.high,
-            low: b.low,
-            close: b.close,
-            volume: b.volume,
-          }))}
-        />
-        {latest?.adjustment === "unadjusted" && !isSample && (
-          <p className="text-xs text-zinc-500 mt-3">
-            Prices are raw/unadjusted. The Alpha Vantage free tier does not
-            provide split- or dividend-adjusted daily data.
-          </p>
-        )}
+        <p className="text-sm text-zinc-400">
+          EDGE stores and analyses its own price data. For visual chart
+          inspection, open the instrument in an external charting service:
+        </p>
+        <a
+          href={tradingViewUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-block text-sm text-sky-400 hover:underline"
+        >
+          Open {instrument.symbol} on TradingView →
+        </a>
+        <p className="mt-2 text-xs text-zinc-500">
+          TradingView is a third-party service; EDGE is not affiliated with it
+          and makes no claims about its data.
+        </p>
       </div>
 
       {/* Recent bars table */}
